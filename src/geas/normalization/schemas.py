@@ -88,6 +88,7 @@ SUPPORTED_FORMATS: dict[str, frozenset[str]] = {
             "ipv4",
             "ipv6",
             "uri",
+            "url",
             "uri-reference",
             "iri",
             "iri-reference",

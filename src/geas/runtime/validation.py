@@ -14,8 +14,9 @@ from __future__ import annotations
 import math
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import ValidationError
 from referencing import Registry
 from referencing.exceptions import Unresolvable
@@ -49,6 +50,41 @@ MAX_VALUE_REPR = 200
 
 _INTEGER = re.compile(r"^-?\d+$")
 _NUMBER = re.compile(r"^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$")
+_URL_FORBIDDEN = re.compile(r"[^\x21-\x7e]")
+
+# Сохраняем именно checker'ы Draft 2020-12 (у других диалектов правила могут
+# отличаться), но регистрируем расширения только в собственном экземпляре.
+_FORMAT_CHECKER = FormatChecker(formats=())
+_FORMAT_CHECKER.checkers.update(Draft202012Validator.FORMAT_CHECKER.checkers)
+
+
+@_FORMAT_CHECKER.checks("url", raises=ValueError)
+def _is_url(instance: object) -> bool:
+    """Абсолютный ASCII URI с authority и непустым host, кроме mailto и urn.
+
+    Path, query, fragment, IPv4, IPv6 и punycode разрешены. Порт, если указан,
+    должен состоять из ASCII-цифр и лежать в 0..65535; пустой порт запрещён.
+    Проверка синтаксическая: DNS и сетевые обращения не используются.
+    """
+    if not isinstance(instance, str):
+        return True
+    # urlsplit удаляет некоторые управляющие символы, а URI-checker может
+    # принять завершающий LF. Проверяем исходную строку до обоих разборов.
+    if _URL_FORBIDDEN.search(instance) or not _FORMAT_CHECKER.conforms(instance, "uri"):
+        return False
+    parts = urlsplit(instance)
+    if not parts.scheme or parts.scheme in {"mailto", "urn"} or not parts.hostname:
+        return False
+    authority = parts.netloc.rsplit("@", 1)[-1]
+    if authority.endswith("]") or ":" not in authority:
+        return True
+    # Синтаксис URI уже гарантирует ASCII-цифры. Не используем .port/int():
+    # число ведущих нулей не должно упираться в лимит Python на длину int.
+    port = authority.rsplit(":", 1)[1]
+    if not port:
+        return False
+    significant_port = port.lstrip("0")
+    return len(significant_port) < 5 or (len(significant_port) == 5 and significant_port <= "65535")
 
 
 def _no_network(uri: str) -> Any:
@@ -90,7 +126,7 @@ def json_schema_validator(
     return Draft202012Validator(
         schema,
         registry=_EMPTY_REGISTRY,
-        format_checker=Draft202012Validator.FORMAT_CHECKER if check_formats else None,
+        format_checker=_FORMAT_CHECKER if check_formats else None,
     )
 
 
