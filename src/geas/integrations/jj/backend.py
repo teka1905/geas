@@ -87,22 +87,24 @@ def build_matcher(
     """
     jj = _import_jj()
     paths = [path] if isinstance(path, str) else list(path)
-    matchers = [
-        jj.match(
-            method=method,
-            path=item,
-            params={key: str(value) for key, value in (params or {}).items()} or None,
-            headers={key: str(value) for key, value in (headers or {}).items()} or None,
-        )
-        for item in paths
-    ]
-    route = matchers[0] if len(matchers) == 1 else jj.match_any(matchers)
-    if matcher is None:
-        return route
-    # Сначала отсекаем чужие маршруты. Пользовательский jj.match_path может
-    # перезаписать request.segments, поэтому перед записью истории JJ снова
-    # извлекает path-параметры по шаблону операции.
-    return jj.match_all([route, matcher, route])
+    constraints = jj.match(
+        method=method,
+        params={key: str(value) for key, value in (params or {}).items()} or None,
+        headers={key: str(value) for key, value in (headers or {}).items()} or None,
+    )
+    routes = [jj.match_path(item) for item in paths]
+    route = routes[0] if len(routes) == 1 else jj.match_any(routes)
+    checks = [constraints, route]
+    if matcher is not None:
+        from jj.matchers import regex
+
+        # При успехе восстанавливаем сегменты операции. При отказе PathMatcher
+        # очищает segments для следующего обработчика JJ. Регулярное выражение
+        # (?!) не совпадает ни с одним путём, поэтому эта ветка всегда даёт False.
+        capture_operation_segments = jj.match_all([matcher, route])
+        clear_segments_on_miss = jj.match_path(regex(r"(?!)"))
+        checks.append(jj.match_any([capture_operation_segments, clear_segments_on_miss]))
+    return jj.match_all(checks)
 
 
 def build_response(

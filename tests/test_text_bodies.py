@@ -38,7 +38,7 @@ from geas.media import (
     unchecked_reason,
 )
 from geas.naming import slugify_key
-from jj_server import JJServer, jj_server  # noqa: F401 - сессионная фикстура
+from jj_server import JJServer
 from support import Project, make_project, spec
 
 #: Операции ``text_bodies.yaml`` общего проекта модуля. Остальные (закреплённые
@@ -1093,7 +1093,7 @@ async def send(
 
 
 async def test_mock_returns_a_text_response_as_is(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Строка уходит как есть, без кавычек JSON, и с ``Content-Type`` варианта."""
@@ -1117,7 +1117,7 @@ async def test_mock_returns_a_text_response_as_is(
 
 
 async def test_mock_serves_the_response_in_the_charset_the_caller_asked_for(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     async with operations.api.text_preview.mock(
@@ -1140,7 +1140,7 @@ async def test_mock_serves_the_response_in_the_charset_the_caller_asked_for(
 
 
 async def test_mock_serves_text_html(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     async with operations.api.render_fragment.mock(
@@ -1157,7 +1157,7 @@ async def test_mock_serves_text_html(
 
 
 async def test_mock_serves_a_text_response_by_ref(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     async with operations.api.compile_pattern.mock(
@@ -1170,7 +1170,7 @@ async def test_mock_serves_a_text_response_by_ref(
 
 
 async def test_mock_picks_the_text_variant_of_a_shared_status(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     handle = operations.api.json_or_text
@@ -1269,7 +1269,7 @@ def test_mock_rejects_a_text_body_that_does_not_encode(
 
 
 async def test_mock_checks_the_text_request_on_exit(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Запрос с телом вне контракта (слишком длинная строка) падает на выходе из блока."""
@@ -1287,7 +1287,7 @@ async def test_mock_checks_the_text_request_on_exit(
 
 
 async def test_mock_checks_the_text_request_in_the_declared_charset(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Кириллица в windows-1251 проходит: 6 символов, а не нечитаемые UTF-8 байты."""
@@ -1306,7 +1306,7 @@ async def test_mock_checks_the_text_request_in_the_declared_charset(
 
 
 async def test_mock_rejects_a_json_request_to_a_text_operation(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     with pytest.raises(RequestContractError, match="не описан контрактом"):
@@ -1315,7 +1315,7 @@ async def test_mock_rejects_a_json_request_to_a_text_operation(
 
 
 async def test_wildcard_response_is_served_as_json(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """``*/*`` — не заголовок: JSON-ответ подписывается как ``application/json``."""
@@ -1348,7 +1348,7 @@ def test_wildcard_response_served_as_text_needs_a_string(operations: Any) -> Non
 
 
 async def test_wildcard_string_response_with_text_content_type_is_served_as_text(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     tmp_path: Path,
 ) -> None:
     """``*/*`` со строковой схемой и ``Content-Type: text/plain`` — текст, а не ``"hello"``."""

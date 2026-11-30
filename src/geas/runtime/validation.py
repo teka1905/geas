@@ -70,9 +70,14 @@ def _is_url(instance: object) -> bool:
         return True
     # urlsplit удаляет некоторые управляющие символы, а URI-checker может
     # принять завершающий LF. Проверяем исходную строку до обоих разборов.
-    if _URL_FORBIDDEN.search(instance) or not _FORMAT_CHECKER.conforms(instance, "uri"):
+    if _URL_FORBIDDEN.search(instance):
         return False
-    parts = urlsplit(instance)
+    # В RFC 3986 §3.2.2 флаг IPvFuture регистронезависим, но оба парсера
+    # ожидают строчную v. Литерал '[' допустим только в начале IP-адреса.
+    uri = instance.replace("[V", "[v", 1)
+    if not _FORMAT_CHECKER.conforms(uri, "uri"):
+        return False
+    parts = urlsplit(uri)
     if not parts.scheme or parts.scheme in {"mailto", "urn"} or not parts.hostname:
         return False
     authority = parts.netloc.rsplit("@", 1)[-1]

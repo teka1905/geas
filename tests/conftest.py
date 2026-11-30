@@ -23,7 +23,9 @@ from typing import Any
 
 import pytest
 
-__all__ = ["FIXTURES", "SPECS", "TmpProject"]
+from jj_server import jj_server
+
+__all__ = ["FIXTURES", "SPECS", "TmpProject", "jj_server"]
 
 #: Корень тестовых данных.
 FIXTURES = Path(__file__).parent / "fixtures"

@@ -31,7 +31,7 @@ from geas.errors import (
     ResponseVariantError,
 )
 from geas.integrations.jj.contract_mock import _attach_note
-from jj_server import JJServer, jj_server  # noqa: F401 - сессионная фикстура
+from jj_server import JJServer
 from support import Project, make_project, spec
 
 #: Источник с path-параметром — обычной строкой, без ``format: uuid``.
@@ -180,7 +180,7 @@ async def send_json(server: JJServer, method: str, path: str, **kwargs: Any) -> 
 
 
 async def test_mock_answers_with_contract_response(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Клиент получает ровно то, что положено в мок: статус, content type и тело."""
@@ -211,7 +211,7 @@ async def test_mock_answers_with_contract_response(
 
 
 async def test_history_callback_runs_after_history_is_fetched(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Потребитель может приложить историю в свой отчёт без зависимости core от фреймворка."""
@@ -231,7 +231,7 @@ async def test_history_callback_runs_after_history_is_fetched(
 
 
 async def test_mock_records_query_parameters(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Повторяющиеся query-параметры доходят до истории как есть, без склейки."""
@@ -256,7 +256,7 @@ async def test_mock_records_query_parameters(
 
 
 async def test_query_params_are_pinned_in_the_form_the_client_sends(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """``True`` закрепляется как ``"true"``: клиент отправляет флаг именно так.
@@ -307,7 +307,7 @@ def test_query_params_outside_the_contract_fail_when_the_mock_is_created(
 
 
 async def test_thin_wrapper_keeps_migration_compatible_api(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Тонкая обёртка вида ``mocked_*`` работает как обычный мок.
@@ -336,7 +336,7 @@ async def test_thin_wrapper_keeps_migration_compatible_api(
 
 
 async def test_invalid_response_is_rejected_before_registration(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Неконтрактный ответ падает на создании мока — регистрации не происходит.
@@ -360,7 +360,7 @@ async def test_invalid_response_is_rejected_before_registration(
 
 
 async def test_ambiguous_variant_requires_explicit_status(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """У операции два варианта ответа — мок обязан спросить, какой имелся в виду."""
@@ -376,7 +376,7 @@ async def test_ambiguous_variant_requires_explicit_status(
 
 
 async def test_error_variant_can_be_mocked(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Отрицательный вариант мокается так же, как положительный."""
@@ -398,7 +398,7 @@ async def test_error_variant_can_be_mocked(
 
 
 async def test_bodiless_variant_answers_without_body(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """204 отдаётся без тела: ``null`` в ответе появиться не должен."""
@@ -418,7 +418,7 @@ async def test_bodiless_variant_answers_without_body(
 
 
 async def test_bodiless_variant_rejects_body(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Тело для варианта без тела — ошибка, а не «положим на всякий случай»."""
@@ -434,7 +434,7 @@ async def test_bodiless_variant_rejects_body(
 
 
 async def test_request_is_validated_on_exit(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Неконтрактный запрос клиента поднимается из ``__aexit__`` с индексом и указателем."""
@@ -462,7 +462,7 @@ async def test_request_is_validated_on_exit(
 
 
 async def test_wrong_content_type_of_request_is_reported(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Тело, отправленное не тем content type, ловится на выходе из блока."""
@@ -490,7 +490,7 @@ async def test_wrong_content_type_of_request_is_reported(
 
 
 async def test_scenario_exception_stays_primary(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Исключение из тела блока — первичное; контрактная ошибка идёт заметкой.
@@ -522,15 +522,9 @@ async def test_scenario_exception_stays_primary(
 # ----------------------------------------------------- параллельные моки
 
 
-with_body_matcher = pytest.mark.parametrize(
-    "jj_server", ["body_matcher"], indirect=True, scope="session"
-)
-
-
-@with_body_matcher
 @pytest.mark.parametrize("children_first", [False, True], ids=["roots-first", "children-first"])
 async def test_body_matchers_isolate_responses_and_histories(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
     children_first: bool,
 ) -> None:
@@ -578,9 +572,8 @@ async def test_body_matchers_isolate_responses_and_histories(
     assert child_history == [children.history]
 
 
-@with_body_matcher
 async def test_matching_body_still_requires_operation_route_query_and_header(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     from jj_body_matcher import ObjectBodyMatcher
@@ -619,9 +612,8 @@ async def test_matching_body_still_requires_operation_route_query_and_header(
     assert len(mock.history) == 1
 
 
-@with_body_matcher
 async def test_matching_body_is_still_validated_against_the_contract(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     from jj_body_matcher import ObjectBodyMatcher
@@ -644,7 +636,7 @@ async def test_matching_body_is_still_validated_against_the_contract(
 
 
 async def test_two_mocks_work_independently(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Два мока на разные операции не мешают друг другу и не смешивают историю."""
@@ -675,7 +667,7 @@ async def test_two_mocks_work_independently(
 
 
 async def test_each_mock_validates_only_its_own_requests(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Нарушение контракта одной операции не пачкает соседний мок."""
@@ -706,7 +698,7 @@ async def test_each_mock_validates_only_its_own_requests(
 
 
 async def test_missing_requests_are_reported(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Запросов пришло меньше, чем ждали, — это ошибка, а не тихое ожидание."""
@@ -733,7 +725,7 @@ async def test_missing_requests_are_reported(
 
 
 async def test_extra_path_matcher_preserves_operation_segments(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     import jj
@@ -756,7 +748,7 @@ async def test_extra_path_matcher_preserves_operation_segments(
 
 
 async def test_unknown_path_param_is_rejected(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Опечатка в имени path-параметра ловится сразу, а не молчаливым несовпадением."""
@@ -773,7 +765,7 @@ async def test_unknown_path_param_is_rejected(
 
 
 async def test_path_param_is_validated_against_its_schema(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Значение path-параметра проверяется по схеме параметра."""
@@ -789,7 +781,7 @@ async def test_path_param_is_validated_against_its_schema(
 
 
 async def test_path_param_with_slash_is_rejected(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Слэш в значении разбил бы маршрут на лишние сегменты — это ошибка использования."""
@@ -805,7 +797,7 @@ async def test_path_param_with_slash_is_rejected(
 
 
 async def test_path_param_is_substituted_into_route(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Закреплённое значение подставляется в маршрут и сужает мок до него."""
@@ -840,7 +832,7 @@ async def test_repr_survives_unusable_path_param(operations: Any) -> None:
 
 
 async def test_mock_cannot_be_reentered(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     """Один ``ContractMock`` — один блок: повторный вход перетёр бы историю."""
@@ -895,7 +887,7 @@ def test_secondary_diagnostics_use_add_note_when_available() -> None:
 
 
 async def test_mock_serves_the_final_route_behind_a_gateway(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     tmp_path: Path,
 ) -> None:
     """С ``strip_prefix`` мок и проверка маршрута работают по маршруту шлюза."""
@@ -933,3 +925,23 @@ async def test_mock_serves_the_final_route_behind_a_gateway(
     assert status == 200
     assert mock.diagnostics == ()
     assert [item.path for item in mock.requests] == [gateway_path]
+
+
+async def test_rejected_matcher_preserves_fallback_request_segments(
+    jj_server: JJServer,
+    operations: Any,
+) -> None:
+    import jj
+    from jj.mock import mocked
+
+    # Шаблон извлечёт сегмент, затем проверка заголовка вернёт запрос резервному моку.
+    matcher = jj.match_all([jj.match_path("/labels/{custom}"), jj.match_header("X-Trace", "first")])
+    async with (
+        mocked(jj.match_method("DELETE"), jj.Response(status=202), disposable=True) as fallback,
+        operations.labels.delete_label.mock(status=204, matcher=matcher) as label_mock,
+    ):
+        assert (await send(jj_server, "DELETE", "/labels/draft"))[0] == 202
+
+    assert label_mock.requests == ()
+    assert fallback.history is not None
+    assert [item["request"].segments for item in fallback.history] == [{}]
