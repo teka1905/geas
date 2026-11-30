@@ -14,9 +14,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ...errors import ContractMockError, MissingExtraError
+
+if TYPE_CHECKING:
+    from jj.matchers import ResolvableMatcher
 
 __all__ = [
     "SUPPORTED_JJ",
@@ -74,6 +77,7 @@ def build_matcher(
     path: str | Sequence[str],
     params: Mapping[str, Any] | None = None,
     headers: Mapping[str, Any] | None = None,
+    matcher: ResolvableMatcher | None = None,
 ) -> Any:
     """Собрать matcher запроса.
 
@@ -92,7 +96,13 @@ def build_matcher(
         )
         for item in paths
     ]
-    return matchers[0] if len(matchers) == 1 else jj.match_any(matchers)
+    route = matchers[0] if len(matchers) == 1 else jj.match_any(matchers)
+    if matcher is None:
+        return route
+    # Сначала отсекаем чужие маршруты. Пользовательский jj.match_path может
+    # перезаписать request.segments, поэтому перед записью истории JJ снова
+    # извлекает path-параметры по шаблону операции.
+    return jj.match_all([route, matcher, route])
 
 
 def build_response(

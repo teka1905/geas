@@ -97,7 +97,7 @@ def _accepts_connections(host: str, port: int, *, timeout: float = 0.5) -> bool:
         return False
 
 
-def start_jj_server() -> JJServer:
+def start_jj_server(*, with_body_matcher: bool = False) -> JJServer:
     """Поднять сервер и дождаться, пока он начнёт отвечать.
 
     :raises RuntimeError: сервер не запустился — вызывающий сам решает,
@@ -111,8 +111,11 @@ def start_jj_server() -> JJServer:
     port = _free_port()
     handle, log_name = tempfile.mkstemp(prefix="jj-server-", suffix=".log")
     log_path = Path(log_name)
+    entry_point = (
+        [str(Path(__file__).with_name("jj_body_matcher.py"))] if with_body_matcher else ["-m", "jj"]
+    )
     process = subprocess.Popen(
-        [sys.executable, "-m", "jj", "-H", HOST, "-p", str(port)],
+        [sys.executable, *entry_point, "--host", HOST, "--port", str(port)],
         stdout=handle,
         stderr=subprocess.STDOUT,
         close_fds=True,
@@ -151,16 +154,19 @@ def _cleanup(process: subprocess.Popen[bytes], log_path: Path) -> None:
 
 
 @pytest.fixture(scope="session")
-def jj_server() -> Iterator[JJServer]:
+def jj_server(request: pytest.FixtureRequest) -> Iterator[JJServer]:
     """Сессионный мок-сервер JJ с прописанным ``JJ_REMOTE_MOCK_URL``.
 
     Сервер один на всю сессию: старт процесса стоит заметно дороже, чем
     регистрация мока, а изоляция тестов обеспечивается тем, что каждый
     ``ContractMock`` создаётся disposable и снимается на выходе из блока.
     """
+    with_body_matcher = getattr(request, "param", None) == "body_matcher"
     try:
-        server = start_jj_server()
+        server = start_jj_server(with_body_matcher=with_body_matcher)
     except RuntimeError as exc:
+        if with_body_matcher:
+            raise
         pytest.skip(f"локальный JJ-мок-сервер недоступен: {exc}")
 
     previous = os.environ.get(JJ_URL_ENV)

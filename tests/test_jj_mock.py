@@ -45,6 +45,27 @@ info:
   version: "1.0.0"
 
 paths:
+  /labels/search:
+    post:
+      operationId: searchLabels
+      parameters:
+        - {name: limit, in: query, schema: {type: integer}}
+        - {name: X-Trace, in: header, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                parent: {type: integer}
+      responses:
+        "200":
+          description: Найденные метки
+          content:
+            application/json:
+              schema: {type: array, items: {type: string}}
   /labels/{labelName}:
     delete:
       operationId: deleteLabel
@@ -112,6 +133,11 @@ def build_project(root: Path, *, package: str) -> Project:
                 "source": "labels",
                 "operation_id": "deleteLabel",
                 "python_path": ["labels", "delete_label"],
+            },
+            "labels.searchLabels": {
+                "source": "labels",
+                "operation_id": "searchLabels",
+                "accept_trailing_slash": True,
             },
         },
     )
@@ -496,6 +522,127 @@ async def test_scenario_exception_stays_primary(
 # ----------------------------------------------------- параллельные моки
 
 
+with_body_matcher = pytest.mark.parametrize(
+    "jj_server", ["body_matcher"], indirect=True, scope="session"
+)
+
+
+@with_body_matcher
+@pytest.mark.parametrize("children_first", [False, True], ids=["roots-first", "children-first"])
+async def test_body_matchers_isolate_responses_and_histories(
+    jj_server: JJServer,  # noqa: F811 - фикстура
+    operations: Any,
+    children_first: bool,
+) -> None:
+    from jj_body_matcher import ObjectBodyMatcher
+
+    search = operations.labels.search_labels
+    root_history: list[list[Any]] = []
+    child_history: list[list[Any]] = []
+    async with (
+        search.mock(
+            response=["root"],
+            matcher=ObjectBodyMatcher({}),
+            wait_for_requests=1,
+            history_callback=root_history.append,
+        ) as roots,
+        search.mock(
+            response=["child"],
+            matcher=ObjectBodyMatcher({"name": "draft", "parent": 1}),
+            wait_for_requests=1,
+            history_callback=child_history.append,
+        ) as children,
+    ):
+        # Ключи JSON на проводе идут в обратном порядке.
+        requests = [
+            ("/labels/search", {}, ["root"]),
+            ("/labels/search/", {"parent": 1, "name": "draft"}, ["child"]),
+        ]
+        for path, body, response in reversed(requests) if children_first else requests:
+            assert await send_json(jj_server, "POST", path, json=body) == (200, response)
+
+        for path, body, _ in requests:
+            status, _, _ = await send(jj_server, "POST", path, json={**body, "extra": True})
+            assert status == 404
+
+        status, _, _ = await send(
+            jj_server, "POST", "/labels/search", json={"name": "draft", "parent": True}
+        )
+        assert status == 404
+        status, _, _ = await send(jj_server, "POST", "/labels/search", data=b"{")
+        assert status == 404
+
+    assert [req.body for req in roots.requests] == [{}]
+    assert [req.body for req in children.requests] == [{"name": "draft", "parent": 1}]
+    assert root_history == [roots.history]
+    assert child_history == [children.history]
+
+
+@with_body_matcher
+async def test_matching_body_still_requires_operation_route_query_and_header(
+    jj_server: JJServer,  # noqa: F811 - фикстура
+    operations: Any,
+) -> None:
+    from jj_body_matcher import ObjectBodyMatcher
+
+    async with operations.labels.search_labels.mock(
+        response=["root"],
+        matcher=ObjectBodyMatcher({}),
+        query_params={"limit": 1},
+        headers={"X-Trace": "first"},
+        wait_for_requests=1,
+    ) as mock:
+        for method, path, limit, trace in [
+            ("GET", "/labels/search", "1", "first"),
+            ("POST", "/labels/other", "1", "first"),
+            ("POST", "/labels/search", "2", "first"),
+            ("POST", "/labels/search", "1", "second"),
+        ]:
+            status, _, _ = await send(
+                jj_server,
+                method,
+                path,
+                json={},
+                params={"limit": limit},
+                headers={"X-Trace": trace},
+            )
+            assert status == 404
+        assert await send_json(
+            jj_server,
+            "POST",
+            "/labels/search",
+            json={},
+            params={"limit": "1"},
+            headers={"X-Trace": "first"},
+        ) == (200, ["root"])
+
+    assert len(mock.history) == 1
+
+
+@with_body_matcher
+async def test_matching_body_is_still_validated_against_the_contract(
+    jj_server: JJServer,  # noqa: F811 - фикстура
+    operations: Any,
+) -> None:
+    from jj_body_matcher import ObjectBodyMatcher
+
+    invalid_body = {"parent": "invalid"}
+    matcher = ObjectBodyMatcher(invalid_body)
+    search = operations.labels.search_labels
+    with pytest.raises(ResponseContractError):
+        search.mock(response={"unexpected": True}, matcher=matcher)
+
+    mock = search.mock(response=[], matcher=matcher, wait_for_requests=1)
+    with pytest.raises(RequestContractError) as info:
+        async with mock:
+            assert await send_json(jj_server, "POST", "/labels/search", json=invalid_body) == (
+                200,
+                [],
+            )
+    assert info.value.json_pointer == "/parent"
+    assert [req.body for req in mock.requests] == [invalid_body]
+
+
 async def test_two_mocks_work_independently(
     jj_server: JJServer,  # noqa: F811 - фикстура
     operations: Any,
@@ -583,6 +730,29 @@ async def test_missing_requests_are_reported(
 
 
 # --------------------------------------------------------- path_params
+
+
+async def test_extra_path_matcher_preserves_operation_segments(
+    jj_server: JJServer,  # noqa: F811 - фикстура
+    operations: Any,
+) -> None:
+    import jj
+
+    # У дополнительного шаблона workspaceId относится к документу, а не к workspace.
+    mock = operations.api.delete_document.mock(
+        response=None,
+        status=204,
+        matcher=jj.match_path("/api/v1/workspaces/{other}/documents/{workspaceId}"),
+        wait_for_requests=1,
+    )
+    path = f"/api/v1/workspaces/invalid/documents/{DOCUMENT_ID}"
+    with pytest.raises(RequestContractError, match="workspaceId"):
+        async with mock:
+            assert (await send(jj_server, "DELETE", path))[0] == 204
+
+    assert [req.segments for req in mock.requests] == [
+        {"workspaceId": "invalid", "documentId": DOCUMENT_ID}
+    ]
 
 
 async def test_unknown_path_param_is_rejected(
