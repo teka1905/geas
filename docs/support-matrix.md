@@ -201,7 +201,7 @@ JSON Schema отсечённых определений встраивается
 
 | `type` | Допустимые `format` |
 | --- | --- |
-| `string` | `binary`, `byte`, `date`, `date-time`, `duration`, `email`, `hostname`, `idn-email`, `idn-hostname`, `ipv4`, `ipv6`, `iri`, `iri-reference`, `json-pointer`, `password`, `regex`, `relative-json-pointer`, `time`, `uri`, `uri-reference`, `uuid` |
+| `string` | `binary`, `byte`, `date`, `date-time`, `duration`, `email`, `hostname`, `idn-email`, `idn-hostname`, `ipv4`, `ipv6`, `iri`, `iri-reference`, `json-pointer`, `password`, `regex`, `relative-json-pointer`, `time`, `uri`, `uri-reference`, `url`, `uuid` |
 | `integer` | `int32`, `int64` |
 | `number` | `float`, `double` |
 | `boolean`, `object`, `array` | нет |
@@ -212,6 +212,33 @@ JSON Schema отсечённых определений встраивается
   способами: `policies.unknown_formats: annotate` в manifest (для всего проекта)
   или waiver с правилом `allow_unknown_format` (для одной точки). В обоих случаях
   `format` сохраняется в артефакте и не проверяется.
+
+### `format: url`
+
+Geas проверяет `url` как абсолютный сетевой URL: корректный URI по RFC 3986
+с явно указанной схемой, `//` и непустым host. Список схем не ограничен
+HTTP/HTTPS: допустимы, например, `ftp://host/path`, `wss://host/socket` и
+`git+ssh://host/repo`. Разрешены path, query, fragment, userinfo, IPv4,
+IPv6 в квадратных скобках и домены в punycode. URI состоит из ASCII-символов:
+Unicode в пути нужно percent-encode, а домен — преобразовать в punycode.
+Порт необязателен; указанный порт должен содержать хотя бы одну ASCII-цифру
+и иметь значение от 0 до 65535 включительно. Ведущие нули допустимы без
+ограничения их количества; диапазон проверяется по числовому значению порта.
+
+Схемы `mailto` и `urn` отвергаются без учёта регистра, даже при наличии `//host`
+(например, `mailto://example.com` и `URN://example.com`). Относительные ссылки
+(включая `//host/path`), пустой host, пробелы и управляющие символы,
+ошибочный percent-encoding и некорректные или пустые порты отвергаются.
+Проверка только синтаксическая: сетевых запросов и DNS-проверок нет.
+Существование host и доступность ресурса не проверяются.
+
+`format: url` сохраняется в IR и generated JSON Schema и проверяется локальным
+экземпляром `FormatChecker` Geas. Стандартные checker'ы jsonschema не меняются.
+Operation-aware проверки запросов и ответов используют этот же checker и
+возвращают обычные ошибки контракта с JSON Pointer до неверного значения.
+Установка d42 для этого не требуется; в d42 формат не проецируется.
+`json_schema_validator(..., check_formats=False)` отключает проверку `url`
+вместе с остальными форматами, сохраняя остальные ограничения схемы.
 
 ## Параметры
 

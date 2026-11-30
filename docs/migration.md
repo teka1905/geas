@@ -10,7 +10,7 @@
 ```toml
 # pyproject.toml тестового проекта
 dependencies = [
-    "geas[d42,jj]==0.7.0",
+    "geas[d42,jj]==0.9.0",
 ]
 ```
 
@@ -108,6 +108,42 @@ async with mocked_post_ticket(response_body) as mock:
 перехваченный запрос — **при выходе** из блока. Если после перевода тест
 падает с `ResponseContractError` или `RequestContractError`, значит, тест или
 приложение расходятся со спецификацией. Сообщение показывает, где именно.
+
+### Выбор ответа по JSON-телу
+
+Если у проекта уже есть JJ matcher для точного сравнения JSON, передайте его в
+`matcher`, например `matcher=JsonBodyMatcher(expected_body)`. Для удалённого JJ
+зарегистрируйте класс матчера и на клиенте, и на мок-сервере. Geas объединит его
+с условиями операции и проверит каждый перехваченный запрос по контракту.
+
+В тестах Geas операция поиска меток отвечает на одном маршруте. Пустой объект
+запрашивает корни, а объект с именем и родителем — дочерние узлы. Вот как выбрать
+ответ в каждом случае с помощью [тестового плагина JJ](../tests/jj_body_matcher.py).
+
+```python
+from jj_body_matcher import ObjectBodyMatcher
+
+search = operations.labels.search_labels
+body = {"name": "draft", "parent": 2}
+async with (
+    search.mock(response=["root"], matcher=ObjectBodyMatcher({})) as roots,
+    search.mock(response=["child"], matcher=ObjectBodyMatcher(body)) as children,
+):
+    child_response = await client.post("/labels/search", json={"parent": 2, "name": "draft"})
+    assert child_response.json() == ["child"]
+    assert (await client.post("/labels/search", json={})).json() == ["root"]
+
+assert [req.body for req in roots.requests] == [{}]
+assert [req.body for req in children.requests] == [body]
+```
+
+Порядок ключей при сравнении JSON-объектов не важен. Для точного совпадения должны
+совпасть все поля. Из корня репозитория можно запустить обе последовательности
+запросов к локальному JJ и проверить ответы и историю каждого мока.
+
+```bash
+pytest tests/test_jj_mock.py -k test_body_matchers_isolate_responses_and_histories
+```
 
 ## 6. Новые тесты писать через generated-операцию
 

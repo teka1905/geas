@@ -1207,6 +1207,7 @@ class OperationHandle:
     def mock(self, **kwargs: Any) -> Any:
         """Создать operation-aware JJ-мок.
 
+        JJ применяет дополнительный ``matcher`` вместе с условиями маршрута.
         Требует extra ``[jj]``. Подробности — в
         :class:`geas.integrations.jj.ContractMock`.
         """

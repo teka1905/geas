@@ -52,6 +52,8 @@ from ...runtime.validation import (
 from . import backend
 
 if TYPE_CHECKING:  # pragma: no cover
+    from jj.matchers import ResolvableMatcher
+
     from ...runtime.operation import OperationHandle, ResponseView
 
 __all__ = ["ContractMock"]
@@ -69,6 +71,7 @@ class ContractMock:
         "_headers",
         "_history",
         "_history_callback",
+        "_matcher",
         "_mocked",
         "_operation",
         "_path_params",
@@ -90,6 +93,7 @@ class ContractMock:
         path_params: Mapping[str, Any] | None = None,
         query_params: Mapping[str, Any] | None = None,
         headers: Mapping[str, Any] | None = None,
+        matcher: ResolvableMatcher | None = None,
         response_headers: Mapping[str, str] | None = None,
         history_callback: Callable[[Sequence[Any]], None] | None = None,
         wait_for_requests: int | None = None,
@@ -100,6 +104,7 @@ class ContractMock:
         self._path_params = dict(path_params or {})
         self._query_params = dict(query_params or {})
         self._headers = dict(headers or {})
+        self._matcher = matcher
         self._response_headers = dict(response_headers or {})
         self._history_callback = history_callback
         self._wait_for_requests = wait_for_requests
@@ -416,6 +421,7 @@ class ContractMock:
             path=self._matched_paths(),
             params=self._query_params or None,
             headers=self._headers or None,
+            matcher=self._matcher,
         )
         response = backend.build_response(
             status=self._status,

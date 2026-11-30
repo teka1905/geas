@@ -1,8 +1,7 @@
 """Настоящий удалённый JJ-мок-сервер на loopback — для тестов JJ-интеграции.
 
-Модуль поднимает ``python -m jj -H 127.0.0.1 -p <port>`` отдельным процессом и
-подсовывает клиенту его адрес через переменную окружения ``JJ_REMOTE_MOCK_URL``:
-именно так JJ выбирает, куда регистрировать моки и откуда забирать историю.
+Модуль запускает JJ с тестовым JSON-матчером в отдельном процессе и передаёт
+клиенту его адрес через переменную окружения ``JJ_REMOTE_MOCK_URL``.
 
 Почему настоящий сервер, а не заглушка: ``ContractMock`` проверяет перехваченные
 запросы по данным, которые JJ отдаёт в истории (метод, путь, ``segments``,
@@ -12,15 +11,15 @@
 Loopback разрешён политикой сети из ``tests/conftest.py`` явно, поэтому тесты
 остаются офлайновыми: наружу ни один пакет не уходит.
 
-Использование::
+Фикстура зарегистрирована в ``tests/conftest.py`` для всех модулей::
 
-    from jj_server import jj_server  # noqa: F401 - fixture
+    from jj_server import JJServer
 
-    async def test_something(jj_server):
+    async def test_something(jj_server: JJServer):
         ...
 
-Если сервер поднять не удалось (нет ``jj``, порт не отдали, процесс умер), тесты
-**пропускаются**, а не падают: недоступное окружение — это не дефект библиотеки.
+Если опциональный пакет ``jj`` отсутствует, фикстура пропускает тест.
+Ошибки запуска установленного сервера и загрузки матчера прерывают тест.
 """
 
 from __future__ import annotations
@@ -33,6 +32,7 @@ import tempfile
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
+from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
@@ -98,21 +98,13 @@ def _accepts_connections(host: str, port: int, *, timeout: float = 0.5) -> bool:
 
 
 def start_jj_server() -> JJServer:
-    """Поднять сервер и дождаться, пока он начнёт отвечать.
-
-    :raises RuntimeError: сервер не запустился — вызывающий сам решает,
-        пропустить тесты или упасть.
-    """
-    try:
-        import jj  # noqa: F401
-    except ImportError as exc:  # pragma: no cover - зависит от окружения
-        raise RuntimeError(f"jj не установлен: {exc}") from exc
-
+    """Запустить JJ с тестовым JSON-матчером и дождаться подключения."""
     port = _free_port()
     handle, log_name = tempfile.mkstemp(prefix="jj-server-", suffix=".log")
     log_path = Path(log_name)
+    entry_point = Path(__file__).with_name("jj_body_matcher.py")
     process = subprocess.Popen(
-        [sys.executable, "-m", "jj", "-H", HOST, "-p", str(port)],
+        [sys.executable, entry_point, "--host", HOST, "--port", str(port)],
         stdout=handle,
         stderr=subprocess.STDOUT,
         close_fds=True,
@@ -154,15 +146,12 @@ def _cleanup(process: subprocess.Popen[bytes], log_path: Path) -> None:
 def jj_server() -> Iterator[JJServer]:
     """Сессионный мок-сервер JJ с прописанным ``JJ_REMOTE_MOCK_URL``.
 
-    Сервер один на всю сессию: старт процесса стоит заметно дороже, чем
-    регистрация мока, а изоляция тестов обеспечивается тем, что каждый
-    ``ContractMock`` создаётся disposable и снимается на выходе из блока.
+    JJ 2.9 запоминает адрес при импорте ``jj.mock``, поэтому все тесты используют
+    один сервер. Каждый ``ContractMock`` снимается на выходе из блока.
     """
-    try:
-        server = start_jj_server()
-    except RuntimeError as exc:
-        pytest.skip(f"локальный JJ-мок-сервер недоступен: {exc}")
-
+    if find_spec("jj") is None:
+        pytest.skip("JJ-мок-сервер требует опциональный пакет jj")
+    server = start_jj_server()
     previous = os.environ.get(JJ_URL_ENV)
     os.environ[JJ_URL_ENV] = server.url
     try:

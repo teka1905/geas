@@ -24,7 +24,7 @@ from geas.runtime.operation import (
     route_templates_overlap,
     route_variants,
 )
-from jj_server import JJServer, jj_server  # noqa: F401 - сессионная фикстура
+from jj_server import JJServer
 from support import Project, make_project
 
 SPEC = """\
@@ -862,7 +862,7 @@ async def call(server: JJServer, method: str, path: str) -> int:
 
 @pytest.mark.parametrize("path", ["/search/tree", "/search/tree/"])
 async def test_mock_intercepts_both_forms(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
     path: str,
 ) -> None:
@@ -873,7 +873,7 @@ async def test_mock_intercepts_both_forms(
 
 
 async def test_mock_with_path_param_intercepts_both_forms(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     for path in ("/items/5", "/items/5/"):
@@ -886,7 +886,7 @@ async def test_mock_with_path_param_intercepts_both_forms(
 
 @pytest.mark.parametrize("path", ["/items/5", "/items/5/"])
 async def test_mock_with_unpinned_param_query_and_headers(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
     path: str,
 ) -> None:
@@ -911,7 +911,7 @@ async def test_mock_with_unpinned_param_query_and_headers(
 
 
 async def test_mock_does_not_intercept_other_routes(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     async with operations.lax.load_tree.mock(status=204):
@@ -921,7 +921,7 @@ async def test_mock_does_not_intercept_other_routes(
 
 @pytest.mark.parametrize("path", ["/declared/", "/declared"])
 async def test_mock_of_a_slash_route_intercepts_the_form_without_it(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
     path: str,
 ) -> None:
@@ -932,7 +932,7 @@ async def test_mock_of_a_slash_route_intercepts_the_form_without_it(
 
 
 async def test_strict_mock_does_not_intercept_slash(
-    jj_server: JJServer,  # noqa: F811 - фикстура
+    jj_server: JJServer,
     operations: Any,
 ) -> None:
     async with operations.strict.load_tree.mock(status=204):
